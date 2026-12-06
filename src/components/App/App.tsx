@@ -1,42 +1,49 @@
-import { useState } from 'react'
 import css from './App.module.css'
-import CafeInfo from '../CafeInfo/CafeInfo'
-import VoteOptions from '../VoteOptions/VoteOptions'
-import VoteStats from '../VoteStats/VoteStats'
-import Notification from '../Notification/Notification'
-import type { VoteType, Votes } from '../../types/votes'
+import SearchBar from '../SearchBar/SearchBar'
+import MovieGrid from '../MovieGrid/MovieGrid'
+import Loader from '../Loader/Loader'
+import ErrorMessage from '../ErrorMessage/ErrorMessage'
+import MovieModal from '../MovieModal/MovieModal'
+import { fetchMovies } from '../../services/movieService'
+import type { Movie } from '../../types/movie'
+import { useState } from 'react'
+import toast, { Toaster } from 'react-hot-toast'
 
 function App() {
-  
-  const [votes, setVotes] = useState<Votes>({
-    good: 0,
-    neutral: 0,
-    bad: 0,
-  });
+  const [movies, setMovies] = useState<Movie[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(false)
+  const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null)
 
-  const handleVote = (type: VoteType) => {
-    setVotes(prevVotes => ({
-      ...prevVotes,
-      [type]: prevVotes[type] + 1,
-    }));
-  };
+  const handleSearch = async (query: string) => {
+    setMovies([])
+    setLoading(true)
+    setError(false)
 
-  const resetVotes = () => {
-    setVotes({
-      good: 0,
-      neutral: 0,
-      bad: 0,
-    });
-  };
-  const totalVotes = votes.good + votes.neutral + votes.bad;
-  const positiveRate = totalVotes ? Math.round((votes.good / totalVotes) * 100) : 0
-  const canReset = totalVotes > 0;
+    try {
+      const results = await fetchMovies(query)
+      setMovies(results)
+
+      if (results.length === 0) {
+        toast.error('No movies found for your request.')
+      }
+    } catch {
+      setError(true)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className={css.app}>
-      <CafeInfo />
-      <VoteOptions onVote={handleVote} onReset={resetVotes} canReset={canReset} />
-      {totalVotes > 0 && <VoteStats votes={votes} totalVotes={totalVotes} positiveRate={positiveRate} />}
-      {totalVotes === 0 && <Notification />}
+      <SearchBar onSubmit={handleSearch} />
+      {loading && <Loader />}
+      {!loading && error && <ErrorMessage />}
+      {!loading && !error && <MovieGrid movies={movies} onSelect={setSelectedMovie} />}
+      {selectedMovie && (
+        <MovieModal movie={selectedMovie} onClose={() => setSelectedMovie(null)} />
+      )}
+      <Toaster />
     </div>
   );
 }
